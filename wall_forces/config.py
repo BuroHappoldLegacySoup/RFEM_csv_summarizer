@@ -6,7 +6,7 @@ from typing import Dict, List, Optional, Tuple
 # Default CSV lives next to the project root (parent of this package).
 DEFAULT_CSV = (
     Path(__file__).resolve().parent.parent
-    / "Flächen ! Grundschnittgrößen in Rasterpunkten.csv"
+    / "RC15 ! Surfaces ! Basic Internal Forces in Grid Points"
 )
 
 XY_ROUND = 6  # key for grouping same lateral station
@@ -47,75 +47,53 @@ _SUMMARY_LOCATION_ORDER: Tuple[str, ...] = ("Lower West", "Tower", "Lower East")
 # Boundaries match the original tables: e.g. G03 subgroup 1 is (-4200, 0], subgroup 6 is (-inf, -8450].
 
 ny_min_subgroup_bins_g03: List[Tuple[int, float, float]] = [
-    (1, -4200.0, 0.0),
-    (2, -5400.0, -4200.0),
-    (3, -6400.0, -5400.0),
-    (4, -7450.0, -6400.0),
-    (5, -8450.0, -7450.0),
-    (6, float("-inf"), -8450.0),
+    (1, -8450.0, 0.0),
+    (2, float("-inf"), -8450.0),
 ]
 
 ny_min_subgroup_bins_g02: List[Tuple[int, float, float]] = [
-    (1, -4100.0, 0.0),
-    (2, -5100.0, -4100.0),
-    (3, -6150.0, -5100.0),
-    (4, -7200.0, -6150.0),
-    (5, -8200.0, -7200.0),
-    (6, float("-inf"), -8200.0),
+    (1, -8200.0, 0.0),
+    (2, float("-inf"), -8200.0),
 ]
 
 ny_min_subgroup_bins_g01: List[Tuple[int, float, float]] = [
-    (1, -2000.0, 0.0),
-    (2, -3300.0, -2000.0),
-    (3, -4700.0, -3300.0),
-    (4, -6300.0, -4700.0),
-    (5, -7700.0, -6300.0),
-    (6, float("-inf"), -7700.0),
+    (1, -6300.0, 0.0),
+    (2, float("-inf"), -6300.0),
 ]
 
 ny_min_subgroup_bins_g0: List[Tuple[int, float, float]] = [
-    (1, -3800.0, 0.0),
-    (2, -5400.0, -3800.0),
-    (3, -6400.0, -5400.0),
-    (4, -7400.0, -6400.0),
-    (5, -8450.0, -7400.0),
-    (6, float("-inf"), -8450.0),
+    (1, -5250.0, 0.0),
+    (2, float("-inf"), -5250.0),
 ]
 
 ny_min_subgroup_bins_g1_g6: List[Tuple[int, float, float]] = [
-    (1, -3950.0, 0.0),
-    (2, -5500.0, -3950.0),
-    (3, -6400.0, -5500.0),
-    (4, -7400.0, -6400.0),
-    (5, -8450.0, -7400.0),
-    (6, float("-inf"), -8450.0),
+    (1, -4500.0, 0.0),
+    (2, float("-inf"), -4500.0),
 ]
 
 ny_min_subgroup_bins_g7: List[Tuple[int, float, float]] = [
-    (1, -2300.0, 0.0),
-    (2, -3800.0, -2300.0),
-    (3, -5400.0, -3800.0),
-    (4, -7050.0, -5400.0),
-    (5, -8450.0, -7050.0),
-    (6, float("-inf"), -8450.0),
+    (1, -5500.0, 0.0),
+    (2, float("-inf"), -5500.0),
 ]
 
 ny_min_subgroup_bins_g8_g9: List[Tuple[int, float, float]] = [
-    (1, -4500.0, 0.0),
-    (2, -5500.0, -4500.0),
-    (3, -6400.0, -5500.0),
-    (4, -7400.0, -6400.0),
-    (5, -8450.0, -7400.0),
-    (6, float("-inf"), -8450.0),
+    (1, -5500.0, 0.0),
+    (2, float("-inf"), -5500.0),
 ]
 
 ny_min_subgroup_bins_g10: List[Tuple[int, float, float]] = [
-    (1, -1800.0, 0.0),
-    (2, -2900.0, -1800.0),
-    (3, -4350.0, -2900.0),
-    (4, -6000.0, -4350.0),
-    (5, -7550.0, -6000.0),
-    (6, float("-inf"), -7550.0),
+    (1, -5250.0, 0.0),
+    (2, float("-inf"), -5250.0),
+]
+
+ny_min_subgroup_bins_g10z: List[Tuple[int, float, float]] = [
+    (1, -5500.0, 0.0),
+    (2, float("-inf"), -5500.0),
+]
+
+ny_min_subgroup_bins_g11: List[Tuple[int, float, float]] = [
+    (1, -5500.0, 0.0),
+    (2, float("-inf"), -5500.0),
 ]
 
 NY_MIN_SUBGROUP_BINS_BY_LEVEL: Dict[str, List[Tuple[int, float, float]]] = {}
@@ -135,6 +113,10 @@ for _lvl in ("G8", "G9"):
     NY_MIN_SUBGROUP_BINS_BY_LEVEL[_lvl] = ny_min_subgroup_bins_g8_g9
 for _lvl in ("G10",):
     NY_MIN_SUBGROUP_BINS_BY_LEVEL[_lvl] = ny_min_subgroup_bins_g10
+for _lvl in ("G10Z",):
+    NY_MIN_SUBGROUP_BINS_BY_LEVEL[_lvl] = ny_min_subgroup_bins_g10z
+for _lvl in ("G11",):
+    NY_MIN_SUBGROUP_BINS_BY_LEVEL[_lvl] = ny_min_subgroup_bins_g11
 
 
 def format_n_y_min_subgroup_heading(level: str, subgroup_id: int) -> str:

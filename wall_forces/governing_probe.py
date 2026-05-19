@@ -10,6 +10,12 @@ from wall_forces.probes import (
     value_at_xy_z_opening_zero,
 )
 from wall_forces.geometry import xy_to_s_on_polyline
+from wall_forces.summary_compute import (
+    _narrow_wall_probe_positions,
+    _wide_wall_probe_positions,
+    standard_probes_all_inside_openings,
+    xx_line_extreme_outside_openings,
+)
 
 
 def governing_probe_s_z(
@@ -32,6 +38,15 @@ def governing_probe_s_z(
     tol = max(1e-6 * max(abs(final_value), 1.0), 1e-9)
 
     if width < min_width_for_ends_m - 1e-9:
+        narrow_positions = _narrow_wall_probe_positions(poly, cum, width)
+        if standard_probes_all_inside_openings(narrow_positions, z_target, sz_polys):
+            fb = xx_line_extreme_outside_openings(
+                poly, cum, width, xy_to_zv, z_target, sz_polys, reducer
+            )
+            if fb is not None:
+                s_fb, _v_fb = fb
+                return (s_fb, z_target)
+
         samples_s: List[float] = []
         samples_v: List[float] = []
         for xi, yi in poly:
@@ -69,6 +84,15 @@ def governing_probe_s_z(
                 best_d = d
                 best_s = s
         return (best_s, z_target) if best_s is not None else None
+
+    wide_positions = _wide_wall_probe_positions(cum, width, end_offset_m)
+    if standard_probes_all_inside_openings(wide_positions, z_target, sz_polys):
+        fb = xx_line_extreme_outside_openings(
+            poly, cum, width, xy_to_zv, z_target, sz_polys, reducer
+        )
+        if fb is not None:
+            s_fb, _v_fb = fb
+            return (s_fb, z_target)
 
     s_a = end_offset_m
     s_b = width - end_offset_m

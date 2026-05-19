@@ -95,6 +95,7 @@ def write_all_walls_excel(
 
         rows_out.append(
             (
+                flaeche,
                 sm_min.location,
                 sm_min.level,
                 group_s,
@@ -102,17 +103,15 @@ def write_all_walls_excel(
                 sub_s if sub_s is not None else "",
                 sm_min.final_value,
                 max_val,
-                flaeche,
             )
         )
 
-    present_locs = {r[0] for r in rows_out}
+    present_locs = {r[1] for r in rows_out}
     loc_order = [x for x in _SUMMARY_LOCATION_ORDER if x in present_locs]
     loc_order.extend(sorted(present_locs - set(loc_order)))
 
     def row_sort_key(t: tuple) -> tuple:
-        loc, level = t[0], t[1]
-        flaeche = t[-1]
+        flaeche, loc, level = t[0], t[1], t[2]
         li = loc_order.index(loc) if loc in loc_order else 999
         ze = level_elevation_for_sort(level)
         return (li, -ze, level, flaeche)
@@ -123,6 +122,7 @@ def write_all_walls_excel(
     ws = wb.active
     ws.title = "walls"
     headers = [
+        "Fläche",
         "Location",
         "Level",
         "Group",
@@ -136,8 +136,9 @@ def write_all_walls_excel(
         cell.font = Font(bold=True)
 
     for t in rows_sorted:
-        loc, level, group_s, wall_ht, sub_sg, v_min, v_max, _fl = t
+        fl_nr, loc, level, group_s, wall_ht, sub_sg, v_min, v_max = t
         row = [
+            fl_nr,
             loc,
             level,
             group_s,

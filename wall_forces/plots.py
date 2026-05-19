@@ -8,7 +8,7 @@ import sys
 import textwrap
 from collections import defaultdict
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from wall_forces.classification import level_elevation_for_sort
 from wall_forces.config import (
@@ -808,5 +808,138 @@ def write_n_y_min_subgroup_dual_mesh_plots(
                 fig.savefig(out_png, dpi=150, bbox_inches="tight", pad_inches=0.22)
                 plt.close(fig)
                 written.append(out_png)
+
+    return written
+
+
+def write_surface_list_dual_min_max_mesh_plots(
+    walls_min: Dict[int, List[WallRow]],
+    walls_max: Dict[int, List[WallRow]],
+    surface_ids: Sequence[int],
+    fk: str,
+    output_dir: Path,
+    height_fraction: float,
+    end_offset_m: float,
+    min_width_for_ends_m: float,
+    openings_by_surface: Optional[Dict[int, List[OpeningQuad3D]]] = None,
+) -> List[Path]:
+    """
+    One dual-panel PNG per requested Fläche: left = ``fk`` **min** rows at ``height_fraction`` from top,
+    right = **max** rows at ``1 - height_fraction`` from top (same layout as subgroup ``n_y`` plots,
+    without location / level / subgroup grouping).
+
+    Output files: ``{output_dir}/surface_<Fläche>.png``.
+    """
+    try:
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ImportError:
+        print(
+            "matplotlib is not installed; skipping surface dual mesh plots.",
+            file=sys.stderr,
+        )
+        return []
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    written: List[Path] = []
+
+    hf_min = height_fraction
+    hf_max = 1.0 - height_fraction
+    pct_min = hf_min * 100.0
+    pct_max = hf_max * 100.0
+    o_open = openings_by_surface or {}
+
+    for fl in surface_ids:
+        w_min_rows = walls_min.get(fl)
+        w_max_rows = walls_max.get(fl)
+        if not w_min_rows or not w_max_rows:
+            print(
+                f"Skipping Fläche {fl}: missing min and/or max CSV rows.",
+                file=sys.stderr,
+            )
+            continue
+
+        sm_min = build_wall_summary_for_surface(
+            fl,
+            w_min_rows,
+            "min",
+            hf_min,
+            end_offset_m,
+            min_width_for_ends_m,
+            o_open.get(fl, []),
+            allow_unclassified=True,
+        )
+        sm_max = build_wall_summary_for_surface(
+            fl,
+            w_max_rows,
+            "max",
+            hf_max,
+            end_offset_m,
+            min_width_for_ends_m,
+            o_open.get(fl, []),
+            allow_unclassified=True,
+        )
+        if sm_min is None or sm_max is None:
+            print(
+                f"Skipping Fläche {fl}: could not build summary (no finite probes or empty wall).",
+                file=sys.stderr,
+            )
+            continue
+
+        oq = o_open.get(fl, [])
+        fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(17.5, 7.4))
+        ok_l = render_wall_mesh_axis(
+            ax_l,
+            fig,
+            fl,
+            w_min_rows,
+            sm_min,
+            fk,
+            "min",
+            hf_min,
+            end_offset_m,
+            min_width_for_ends_m,
+            oq,
+            axis_title=(
+                f"{fk} min — {pct_min:.2f}% from top | Fläche {fl}"
+            ),
+        )
+        ok_r = render_wall_mesh_axis(
+            ax_r,
+            fig,
+            fl,
+            w_max_rows,
+            sm_max,
+            fk,
+            "max",
+            hf_max,
+            end_offset_m,
+            min_width_for_ends_m,
+            oq,
+            axis_title=(
+                f"{fk} max — {pct_max:.2f}% from top | Fläche {fl}"
+            ),
+        )
+        if not ok_l or not ok_r:
+            plt.close(fig)
+            print(
+                f"Skipping Fläche {fl}: mesh render failed (too few points or invalid range).",
+                file=sys.stderr,
+            )
+            continue
+
+        fig.suptitle(
+            f"Fläche {fl}\n"
+            f"{fk},min = {sm_min.final_value:.6g} kN/m  |  "
+            f"{fk},max @ {pct_max:.2f}% from top = {sm_max.final_value:.6g} kN/m",
+            fontsize=11,
+            y=1.02,
+        )
+        out_png = output_dir / f"surface_{fl}.png"
+        fig.savefig(out_png, dpi=150, bbox_inches="tight", pad_inches=0.15)
+        plt.close(fig)
+        written.append(out_png)
 
     return written

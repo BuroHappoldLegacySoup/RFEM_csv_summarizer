@@ -75,8 +75,8 @@ def analyze_walls(
         under ``<summary_stem>_plots/n_y_min_subgroups/`` as ``<loc>_<level>_subgroup_<NN>_<Fläche>.png`` (same critical wall:
         ``min`` slice at ``height_fraction`` from top and ``max`` slice at ``1 - height_fraction`` from top).
     :param write_excel: If True (default), write ``<summary_stem>.xlsx`` next to the text summary with one row
-        per classified wall: Location, Level, Group, wall height, n_y subgroup (when applicable), min ``fk``
-        at ``height_fraction`` from top, and max ``fk`` at ``(1 - height_fraction)`` from top (requires ``openpyxl``).
+        per classified wall: Fläche (surface number), Location, Level, Group, wall height, n_y subgroup (when applicable),
+        min ``fk`` at ``height_fraction`` from top, and max ``fk`` at ``(1 - height_fraction)`` from top (requires ``openpyxl``).
     :param excel_output_path: Optional path for the workbook. Default: same folder/stem as the text summary, extension ``.xlsx``.
     :param openings_csv_path: Optional path to ``openings_with_pts.csv`` (semicolon-separated: surface number,
         ``P1``..``P4`` as ``x, y, z`` per cell). If omitted, ``openings_with_pts.csv`` / ``Openings_with_pts.csv``

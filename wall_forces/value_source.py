@@ -13,6 +13,17 @@ def narrow_wall_value_source(width: float, min_width_for_ends_m: float, vt: str)
     )
 
 
+def opening_fallback_value_source(vt: str, *, narrow: bool) -> str:
+    """Source label used when standard probes all fall inside openings and the value is taken from
+    the most extreme point of the XX% line outside any opening."""
+    word = "MAX" if vt == "max" else "MIN"
+    rule = "narrow-wall rule" if narrow else "standard wide-wall probes"
+    return (
+        f"{word} along (s, target Z) at points outside all openings "
+        f"(fallback: {rule} all lie inside openings)"
+    )
+
+
 def wide_wall_value_source(
     final_wall: float,
     end_offset_m: float,
