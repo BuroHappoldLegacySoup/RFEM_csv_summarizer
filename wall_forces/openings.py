@@ -11,6 +11,9 @@ from wall_forces.csv_io import parse_float
 from wall_forces.geometry import xy_to_s_on_polyline
 from wall_forces.models import OpeningQuad3D
 
+# Boundary-loop opening from ``wall_geometry/Openings.csv`` (any vertex count).
+OpeningPoly3D = list[tuple[float, float, float]]
+
 
 def parse_xyz_triplet(cell: str) -> Tuple[float, float, float]:
     """Parse one ``P*`` cell: three comma-separated coordinates (e.g. ``x, y, z``)."""
@@ -38,6 +41,31 @@ def resolve_openings_csv_path(
         if p.is_file():
             return p
     return None
+
+
+def resolve_opening_polys_by_surface(
+    wall_csv: Path,
+    geometry_dir: Optional[str | Path] = None,
+    openings_csv_path: Optional[str | Path] = None,
+) -> Dict[int, List[OpeningPoly3D]]:
+    """
+  Return opening boundary polygons per Fläche.
+
+  Prefers ``wall_geometry/Openings.csv`` (line-based boundaries). Falls back to
+  ``openings_with_pts.csv`` quads converted to 4-vertex polygons.
+    """
+    from wall_forces.wall_geometry_io import get_wall_geometry_store
+
+    gdir = str(geometry_dir) if geometry_dir is not None else None
+    store = get_wall_geometry_store(gdir)
+    if store is not None:
+        return dict(store.openings_by_surface)
+
+    legacy = resolve_openings_csv_path(wall_csv, openings_csv_path)
+    if legacy is None:
+        return {}
+    quads = load_openings_by_surface(legacy)
+    return {sid: [list(q)] for sid, qs in quads.items() for q in qs}
 
 
 def load_openings_by_surface(path: Path) -> Dict[int, List[OpeningQuad3D]]:
@@ -88,11 +116,21 @@ def sz_polys_from_opening_quads(
     quads: Sequence[OpeningQuad3D],
 ) -> List[List[Tuple[float, float]]]:
     """Project each opening quad from global (x,y,z) to wall plot coordinates (arc length s, z)."""
+    polys = [list(q) for q in quads]
+    return sz_polys_from_opening_polys(poly, cum, polys)
+
+
+def sz_polys_from_opening_polys(
+    poly: List[Tuple[float, float]],
+    cum: List[float],
+    opening_polys: Sequence[Sequence[Tuple[float, float, float]]],
+) -> List[List[Tuple[float, float]]]:
+    """Project opening boundary loops to wall plot coordinates ``(s, z)``."""
     w_arc = cum[-1] if cum else 0.0
     out: List[List[Tuple[float, float]]] = []
-    for quad in quads:
+    for opoly in opening_polys:
         verts: List[Tuple[float, float]] = []
-        for x, y, z in quad:
+        for x, y, z in opoly:
             s_i = xy_to_s_on_polyline(poly, cum, x, y)
             s_i = max(0.0, min(w_arc, s_i))
             verts.append((s_i, z))

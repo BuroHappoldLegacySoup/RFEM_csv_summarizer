@@ -1,7 +1,7 @@
 """Dual-panel mesh plots (min | max at complementary height fractions) for listed Fläche numbers.
 
-Same geometry and probing rules as the subgroup ``n_y_min_subgroups`` plots, without grouping by
-location, level, or subgroup. Writes one PNG per surface: ``surface_<Fläche>.png``.
+Writes a geometry PNG and a force-mesh PNG per listed surface using the planar surface-set
+renderer (same as ``plot_surface_set_n_y.py``).
 
 Example::
 
@@ -17,20 +17,23 @@ import sys
 from pathlib import Path
 
 from wall_forces.config import DEFAULT_CSV
-from wall_forces.csv_io import load_walls_streaming
-from wall_forces.openings import load_openings_by_surface, resolve_openings_csv_path
-from wall_forces.plots import write_surface_list_dual_min_max_mesh_plots
+from wall_forces.surface_set_plotting import (
+    compute_shared_mesh_scale,
+    force_mesh_use_absolute,
+    parse_force_mesh_spec,
+    plot_listed_surfaces,
+)
 
 
 def _default_csv_path() -> Path:
-    p = DEFAULT_CSV.with_suffix(".csv")
-    return p
+    return DEFAULT_CSV.with_suffix(".csv")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "Create dual min/max mesh plots for each listed surface (Fläche) from the wall CSV."
+            "Create geometry and force-mesh plots for each listed surface (Fläche) "
+            "from the wall CSV."
         )
     )
     parser.add_argument(
@@ -53,16 +56,15 @@ def main() -> int:
         help="Output folder for PNGs. Default: <csv_stem>_surface_plots next to the CSV.",
     )
     parser.add_argument(
-        "--force-column",
-        default="n_y",
-        help="Force component (default: n_y). Must match columns in the CSV.",
+        "--force-mesh",
+        default="n_y_min",
+        help="Force mesh to plot, e.g. n_y_min (default), n_y_max, m_x_min.",
     )
     parser.add_argument(
         "--height-fraction",
         type=float,
         default=0.33,
-        help="Fraction of wall height from the top for the min panel (default: 0.33). "
-        "Max panel uses 1 minus this value.",
+        help="Fraction of wall height from the top for probe lines (default: 0.33).",
     )
     parser.add_argument(
         "--end-offset-m",
@@ -83,6 +85,18 @@ def main() -> int:
         help="Optional openings CSV (semicolon-separated). "
         "If omitted, openings_with_pts.csv beside the wall CSV is used when present.",
     )
+    parser.add_argument(
+        "--geometry-dir",
+        type=Path,
+        default=None,
+        help="RFEM wall geometry CSV folder (Nodes/Lines/Surfaces/Openings). Default: wall_geometry/",
+    )
+    parser.add_argument(
+        "--scale-percentile",
+        type=float,
+        default=95.0,
+        help="Upper percentile for shared mesh color scale from the full CSV (default 95).",
+    )
     args = parser.parse_args()
 
     csv_path = args.csv if args.csv is not None else _default_csv_path()
@@ -90,31 +104,41 @@ def main() -> int:
         print(f"CSV not found: {csv_path}", file=sys.stderr)
         return 1
 
-    fk = args.force_column.strip()
-    allow_ids = set(args.surfaces)
-
-    walls_min = load_walls_streaming(csv_path, "min", fk, allow_flaechen=allow_ids)
-    walls_max = load_walls_streaming(csv_path, "max", fk, allow_flaechen=allow_ids)
-
-    openings_by_surface = {}
-    op_resolved = resolve_openings_csv_path(csv_path, args.openings_csv)
-    if op_resolved is not None:
-        openings_by_surface = load_openings_by_surface(op_resolved)
+    fk, vt = parse_force_mesh_spec(args.force_mesh)
+    mesh_abs = force_mesh_use_absolute(fk, vt)
+    try:
+        mesh_vmin, mesh_vmax = compute_shared_mesh_scale(
+            csv_path,
+            vt,
+            fk,
+            upper_percentile=args.scale_percentile,
+            use_absolute=mesh_abs,
+        )
+    except ValueError as exc:
+        print(f"Could not compute mesh color scale: {exc}", file=sys.stderr)
+        return 1
 
     out_dir = args.out_dir
     if out_dir is None:
         out_dir = csv_path.parent / f"{csv_path.stem}_surface_plots"
 
-    paths = write_surface_list_dual_min_max_mesh_plots(
-        walls_min,
-        walls_max,
-        args.surfaces,
-        fk,
+    surfaces = [(fl, "inner") for fl in args.surfaces]
+    from wall_forces.config import cli_building_levels
+
+    paths = plot_listed_surfaces(
+        surfaces,
+        csv_path,
         out_dir,
-        args.height_fraction,
-        args.end_offset_m,
-        args.min_width_for_ends_m,
-        openings_by_surface=openings_by_surface or None,
+        height_fraction_min=args.height_fraction,
+        end_offset_m=args.end_offset_m,
+        min_width_for_ends_m=args.min_width_for_ends_m,
+        openings_csv=args.openings_csv,
+        geometry_dir=args.geometry_dir,
+        force_mesh=args.force_mesh,
+        mesh_vmin=mesh_vmin,
+        mesh_vmax=mesh_vmax,
+        mesh_use_absolute=mesh_abs,
+        building_levels=cli_building_levels(),
     )
     for p in paths:
         print(p, file=sys.stderr)
