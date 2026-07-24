@@ -10,7 +10,7 @@ from typing import Dict, List, Optional, Set, TextIO, Tuple
 from wall_forces.classification import level_elevation_for_sort
 from wall_forces.config import (
     NY_MIN_SUBGROUP_BINS_BY_LEVEL,
-    _SUMMARY_LOCATION_ORDER,
+    cli_building_levels,
     format_n_y_min_subgroup_heading,
     subgroup_index_for_n_y_min,
 )
@@ -73,8 +73,7 @@ def write_grouped_summary(
         )
 
     present: Set[str] = {s.location for s in summaries}
-    loc_order = [x for x in _SUMMARY_LOCATION_ORDER if x in present]
-    loc_order.extend(sorted(present - set(loc_order)))
+    loc_order = sorted(present)
 
     def write_level_or_subgroup_block(
         label_lines: List[str],
@@ -107,7 +106,7 @@ def write_grouped_summary(
     for loc in loc_order:
         levels_here = sorted(
             {lvl for (lo, lvl) in by_key if lo == loc},
-            key=level_elevation_for_sort,
+            key=lambda name: level_elevation_for_sort(name, cli_building_levels()),
             reverse=True,
         )
         if not levels_here:

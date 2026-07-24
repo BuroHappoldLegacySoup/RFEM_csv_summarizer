@@ -5,11 +5,7 @@ from __future__ import annotations
 import math
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from wall_forces.classification import (
-    classify_building_level,
-    classify_plan_location,
-    wall_centroid_xy,
-)
+from wall_forces.classification import classify_building_level
 from wall_forces.geometry import (
     build_lateral_profile,
     station_values_by_xy,
@@ -17,7 +13,8 @@ from wall_forces.geometry import (
     value_at_xy_z,
 )
 from wall_forces.models import OpeningQuad3D, WallRow, WallSummary
-from wall_forces.openings import probe_inside_openings_sz, sz_polys_from_opening_quads
+from wall_forces.openings import OpeningPoly3D
+from wall_forces.openings import probe_inside_openings_sz, sz_polys_from_opening_polys, sz_polys_from_opening_quads
 from wall_forces.probes import (
     value_at_arc_length_opening_zero,
     value_at_xy_z_opening_zero,
@@ -126,9 +123,12 @@ def build_wall_summary_for_surface(
     end_offset_m: float,
     min_width_for_ends_m: float,
     opening_quads: List[OpeningQuad3D],
+    opening_polys: Optional[List[OpeningPoly3D]] = None,
     *,
     z_target_override: Optional[float] = None,
     allow_unclassified: bool = False,
+    plan_location: Optional[str] = None,
+    building_levels: Optional[Sequence[Tuple[str, float]]] = None,
 ) -> Optional[WallSummary]:
     """
     Same sampling rules as the main analysis loop for one force case (min/max rows) and height slice.
@@ -138,13 +138,16 @@ def build_wall_summary_for_surface(
     If ``z_target_override`` is set, that global Z is used for probing instead of
     ``z_max - height_fraction * (z_max - z_min)``.
     If ``allow_unclassified`` is True, plan location may remain ``Unclassified`` instead of aborting.
+    If ``building_levels`` is set, level names come from that table instead of the CLI defaults.
     """
     if not wrows:
         return None
 
     poly, cum, width = build_lateral_profile(wrows)
-    cx, cy = wall_centroid_xy(poly)
-    location = classify_plan_location(cx, cy)
+    if plan_location is not None:
+        location = plan_location
+    else:
+        location = "Unclassified"
     if location == "Unclassified" and not allow_unclassified:
         return None
 
@@ -155,10 +158,13 @@ def build_wall_summary_for_surface(
         z_target = z_target_override
     else:
         z_target = z_max - height_fraction * height
-    level = classify_building_level(z_target)
+    level = classify_building_level(z_target, building_levels)
 
     xy_to_zv = station_values_by_xy(wrows)
-    sz_polys = sz_polys_from_opening_quads(poly, cum, opening_quads)
+    if opening_polys:
+        sz_polys = sz_polys_from_opening_polys(poly, cum, opening_polys)
+    else:
+        sz_polys = sz_polys_from_opening_quads(poly, cum, opening_quads)
 
     reducer = max if vt == "max" else min
 
